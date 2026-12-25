@@ -1,0 +1,84 @@
+# Development stack. Everything the platform needs, in one command:
+#   docker compose up --build
+#
+# Services:
+#   db       PostgreSQL, stores analyses, mappings, jobs and results
+#   redis    response cache for external APIs, and the docking job queue
+#   api      FastAPI, serves the application and owns the science
+#   worker   long-running jobs (docking, large enrichment, structure prep)
+#   frontend Vite dev server, proxies /api to the api service
+#
+# The worker is a separate service deliberately: a docking run takes minutes,
+# and must never occupy an HTTP request.
+
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: omics
+      POSTGRES_PASSWORD: omics
+      POSTGRES_DB: omics
+    ports: ["5432:5432"]
+    volumes: ["pgdata:/var/lib/postgresql/data"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U omics"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    ports: ["6379:6379"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  api:
+    build:
+      context: ./backend
+      # The api image does not need AutoDock Vina. Only the worker runs docking,
+      # so keeping Vina out of this image keeps it small and makes the
+      # separation of duties explicit.
+      target: api
+    environment:
+      DATABASE_URL: postgresql+psycopg://omics:omics@db:5432/omics
+      REDIS_URL: redis://redis:6379/0
+      ENVIRONMENT: development
+    ports: ["8000:8000"]
+    depends_on:
+      db: { condition: service_healthy }
+      redis: { condition: service_healthy }
+    volumes: ["./backend:/app"]
+    command: >
+      sh -c "alembic upgrade head &&
+             uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload"
+
+  worker:
+    build:
+      context: ./backend
+      # The worker image includes RDKit, Meeko and the AutoDock Vina binary.
+      target: worker
+    environment:
+      DATABASE_URL: postgresql+psycopg://omics:omics@db:5432/omics
+      REDIS_URL: redis://redis:6379/0
+      VINA_BINARY_PATH: /usr/local/bin/vina
+    depends_on:
+      db: { condition: service_healthy }
+      redis: { condition: service_healthy }
+    volumes: ["./backend:/app", "docking_output:/var/lib/docking"]
+    # Implemented in Phase 6. Until then the service starts and idles, so the
+    # stack composes cleanly without pretending docking is available.
+    command: ["sh", "-c", "echo 'Worker scheduled for Phase 6; idling.' && sleep infinity"]
+
+  frontend:
+    build: ./frontend
+    ports: ["5173:5173"]
+    depends_on: [api]
+    volumes: ["./frontend:/app", "/app/node_modules"]
+    command: ["npm", "run", "dev", "--", "--host", "0.0.0.0"]
+
+volumes:
+  pgdata:
+  docking_output:
