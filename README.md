@@ -29,6 +29,64 @@ Gene list → 1. Identifier mapping → 2. Pathway enrichment → 3. Pathway map
 Molecular docking, report export, and Reactome/GO enrichment are **not**
 included. They are possible future work.
 
+## What it looks like
+
+Every screenshot below is a real run against the live databases. Nothing in
+them is typed in by hand.
+
+### Pathway enrichment
+
+Twenty known cell-cycle genes go in. Cell cycle comes out on top at
+q = 2.8 × 10⁻³⁴, with 20 of the pathway's 158 genes matched where chance
+predicts 0.333 — a 60-fold enrichment. 37 of 364 pathways are significant.
+
+![Enrichment results: a bar chart of the top 15 pathways, a results table with
+overlap, fold, p and q columns, and a provenance panel](docs/images/enrichment.png)
+
+The provenance panel at the bottom is the part that matters for a report. It
+records the KEGG version (588 entries, 2026/12/23), the background set and its
+size (9,498 genes), the statistical test, the correction method and the
+retrieval time. A q-value without those numbers cannot be compared with
+anything.
+
+### Protein structure
+
+p53 from AlphaFold DB, coloured by pLDDT — the model's own confidence in each
+residue.
+
+![The AlphaFold model of p53 in cartoon view, with a blue core and orange
+tails, above a table of experimental PDB structures](docs/images/protein-structure.png)
+
+This picture is a small validation in itself. The DNA-binding core is blue
+(very high confidence) and both tails are orange (very low), which matches
+what is known from experiment: the ends of p53 are intrinsically disordered.
+The model was not told that.
+
+Below it are the experimental structures from RCSB PDB. The one opened by
+default is the **most complete**, not the sharpest, because a 1.5 Å fragment
+covering 31 of 393 residues is not a picture of the protein.
+
+### Ligand analysis
+
+A compound is looked up in PubChem, then its properties are computed locally
+with RDKit.
+
+![The 2D structure of a compound drawn from its
+SMILES](docs/images/ligand-structure.png)
+
+![A table of molecular descriptors: molecular weight, logP, hydrogen-bond
+donors and acceptors, TPSA and others](docs/images/ligand-descriptors.png)
+
+Each descriptor says where it came from and what it means, and the RDKit
+version is recorded, because a computed number without the software version
+that produced it cannot be reproduced.
+
+### Not shown
+
+The pathway map is deliberately missing from this README. The app draws it
+from KEGG's data, and KEGG's licence allows academic use but not
+redistribution, so it is not published here. Run the app to see it.
+
 ## Built with
 
 - **Backend:** Python, FastAPI, SciPy, RDKit, SQLite
