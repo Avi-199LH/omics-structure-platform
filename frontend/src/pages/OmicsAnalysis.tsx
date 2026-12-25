@@ -33,6 +33,7 @@ export function OmicsAnalysis() {
   const [organism, setOrganism] = useState('hsa')
   const [threshold, setThreshold] = useState(0.05)
 
+  const [analysisId, setAnalysisId] = useState<string | null>(null)
   const [mapping, setMapping] = useState<MappingResult | null>(null)
   const [enrichment, setEnrichment] = useState<EnrichmentResponse | null>(null)
 
@@ -44,6 +45,7 @@ export function OmicsAnalysis() {
     setError(null)
     setMapping(null)
     setEnrichment(null)
+    setAnalysisId(null)
 
     try {
       // An analysis is created first so the mapping and the enrichment are
@@ -53,6 +55,7 @@ export function OmicsAnalysis() {
         organism,
         omics_type: 'transcriptomics',
       })
+      setAnalysisId(analysis.id)
       const result = await mapIdentifiers({
         identifiers: text,
         organism,
@@ -76,7 +79,11 @@ export function OmicsAnalysis() {
         gene_ids: mapping.mapped_kegg_gene_ids,
         organism,
         significance_threshold: threshold,
-        ...(mapping.input_set_id ? { input_set_id: mapping.input_set_id } : {}),
+        // Both are needed to persist: a stored run must trace back to the
+        // mapping that produced its query, or its provenance is incomplete.
+        ...(analysisId && mapping.input_set_id
+          ? { analysis_id: analysisId, input_set_id: mapping.input_set_id }
+          : {}),
       })
       setEnrichment(result)
     } catch (err) {

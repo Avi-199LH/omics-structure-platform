@@ -217,3 +217,90 @@ export function runEnrichment(body: {
     body: JSON.stringify(body),
   })
 }
+
+export interface InputSetSummary {
+  id: string
+  source_filename: string | null
+  submitted_count: number
+  unique_count: number
+  mapped_count: number
+  mapping_rate: number
+  created_at: string
+}
+
+export interface EnrichmentRunSummary {
+  id: string
+  input_set_id: string
+  source: string
+  organism: string
+  background_size: number
+  query_size: number
+  pathways_tested: number
+  significant_count: number
+  significance_threshold: number
+  source_version: string | null
+  created_at: string
+}
+
+export interface AnalysisDetail extends Analysis {
+  input_sets: InputSetSummary[]
+  enrichment_runs: EnrichmentRunSummary[]
+}
+
+export function getAnalysis(id: string): Promise<AnalysisDetail> {
+  return apiFetch<AnalysisDetail>(`/analyses/${encodeURIComponent(id)}`)
+}
+
+// --- Module C: pathway explorer ------------------------------------------
+
+export interface PathwayNode {
+  entry_id: string
+  entry_type: string
+  kegg_ids: string[]
+  label: string
+  x: number
+  y: number
+  width: number
+  height: number
+  shape: string
+  highlighted: boolean
+  matched_gene_ids: string[]
+}
+
+export interface PathwayEdge {
+  source_entry_id: string
+  target_entry_id: string
+  relation_type: string
+  relation_label: string
+  subtypes: string[]
+}
+
+export interface PathwayMapData {
+  pathway_id: string
+  title: string
+  organism: string
+  kegg_url: string
+  width: number
+  height: number
+  nodes: PathwayNode[]
+  edges: PathwayEdge[]
+  highlighted_count: number
+  attribution: string
+}
+
+/** KEGG entry types that represent a protein product worth opening. */
+export const GENE_LIKE_TYPES = new Set(['gene', 'ortholog', 'enzyme'])
+
+export function isGeneLike(node: PathwayNode): boolean {
+  return GENE_LIKE_TYPES.has(node.entry_type)
+}
+
+export function fetchPathwayMap(
+  pathwayId: string,
+  geneIds: string[] = [],
+): Promise<PathwayMapData> {
+  const query = geneIds.length > 0 ? `?genes=${encodeURIComponent(geneIds.join(','))}` : ''
+  return apiFetch<PathwayMapData>(
+    `/pathways/${encodeURIComponent(pathwayId)}/map${query}`,
+  )
+}

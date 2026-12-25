@@ -5,6 +5,92 @@ comes next. Updated at the end of every working session.
 
 ---
 
+## Session 5 — 2026-12-25 — Module C: the interactive pathway explorer
+
+### What was implemented
+
+**KGML parser** (`backend/app/services/pathway_render.py`)
+Turns KEGG's XML pathway description into a drawable graph: nodes with
+coordinates, sizes, shapes and database identifiers, plus edges carrying
+KEGG's own relation types (protein-protein, gene expression, enzyme-enzyme)
+and subtypes (activation, inhibition, phosphorylation). It invents nothing:
+where KGML asserts no relationship, no edge is produced.
+
+Protein complexes get a label composed from their members, so a KGML "group"
+renders as "CDK4+CCND1" rather than an unlabelled box, and inherits its
+members' gene IDs so clicking it offers every protein in it.
+
+**Pathway route** (`backend/app/api/v1/routes/pathways.py`)
+`GET /pathways/{id}/map?genes=...` returns the render model with the user's
+genes marked. Matching is on exact KEGG gene IDs — a box is highlighted only
+when KEGG says it represents that gene, never by name similarity.
+
+**Interactive map** (`frontend/src/components/viz/PathwayMap.tsx`)
+SVG drawn from the coordinates, with zoom, pan, clickable entities and a
+selection panel. Zoom moves the viewBox rather than applying a CSS transform,
+which keeps strokes crisp and hit-testing accurate at every zoom level.
+
+We draw this ourselves rather than embedding KEGG's image, for two reasons
+pointing the same way: KEGG's map images are copyrighted, and a flat picture
+could not highlight the researcher's genes or carry them to the protein module.
+The attribution line is shown beneath every map.
+
+**Overview dashboard** now lists real stored analyses, with an empty state
+that says so rather than showing zeros dressed up as a dashboard.
+
+**Browser runs now persist.** The Omics page passes its analysis ID through to
+enrichment, so a run performed in the UI is stored with full provenance.
+
+### Tests performed
+
+| Test | Result |
+|---|---|
+| `pytest -q` | **135 passed** (was 114) |
+| KGML parser | 21 unit tests, including malformed XML and empty pathways |
+| Live parse of hsa04110 | 134 nodes, 79 edges, 0 unlabelled |
+| Headless browser, full journey | Pathway loaded, zoomed, node clicked; no console errors |
+
+### Bugs encountered and fixed
+
+**1. Seventeen boxes rendered as "?".**
+KGML group entries are protein complexes, and KEGG gives them no name of their
+own — only `<component>` references. They rendered as unlabelled boxes, which
+tells the reader nothing and looks broken. Found by rendering the real
+hsa04110 map and looking at it; no test would have caught it, because the
+parser was doing exactly what it was told. Labels are now composed from the
+members, and a regression test asserts no node is ever left unlabelled.
+
+**2. A complex with no drawable members stayed unlabelled.**
+The first version of the fix skipped those entries with a `continue`, so the
+fallback label was unreachable. Caught by a test written for that case.
+
+**3. Arrowheads were invisible.**
+Edges ran centre-to-centre, so every arrowhead sat underneath its target box
+and lines cut across the labels they connected. Edges are now clipped to the
+box borders.
+
+**4. Labels truncated at a fixed 10 characters** regardless of box width.
+Now computed from each box's actual width. KEGG sizes complex boxes the same
+as gene boxes (46px), so "CDK2+CCNE1" still truncates — correctly, with the
+full label in the hover tooltip and the selection panel.
+
+### Known gaps
+
+- Clicking a pathway in the enrichment results does not yet open it in the
+  explorer with the genes carried across; the explorer currently takes a
+  pasted gene list. That hop is the remaining piece of the MVP.
+- Reactome and GO adapters still unbuilt.
+- Module D (protein structure) not started; the selection panel says so rather
+  than offering a button that does nothing.
+
+### Next recommended step
+
+Wire the enrichment table to the pathway explorer so clicking a significant
+pathway opens it with the user's genes highlighted. That completes the MVP
+described in the plan: gene list → enrichment → pathway → protein identifiers.
+
+---
+
 ## Session 4 — 2026-12-25 — Persistence and the Omics Analysis page
 
 ### What was implemented

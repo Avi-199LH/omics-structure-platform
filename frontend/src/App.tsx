@@ -3,6 +3,7 @@ import { Shell } from './components/layout/Shell'
 import { CapabilityProvider } from './lib/CapabilityContext'
 import { OmicsAnalysis } from './pages/OmicsAnalysis'
 import { Overview } from './pages/Overview'
+import { PathwayExplorer } from './pages/PathwayExplorer'
 import { Placeholder } from './pages/Placeholder'
 
 /**
@@ -21,10 +22,7 @@ export default function App() {
         <Routes>
           <Route path="/" element={<Overview />} />
           <Route path="/omics" element={<OmicsAnalysis />} />
-          <Route
-            path="/pathways"
-            element={<Placeholder title="Pathway Explorer" module="C" phase="Phase 4" />}
-          />
+          <Route path="/pathways" element={<PathwayExplorer />} />
           <Route
             path="/proteins"
             element={<Placeholder title="Protein Structure" module="D" phase="Phase 5" />}
