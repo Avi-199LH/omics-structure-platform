@@ -616,3 +616,113 @@ per-residue confidence, not decoration.
 Module E, ligand analysis: PubChem search and RDKit descriptors. It is the
 remaining input that Module F needs, and PubChem's behaviour under load is
 already handled by the adapter's retry logic.
+
+---
+
+## Scope reduction, easier setup, and Module E (Ligand Analysis)
+
+### Scope decision
+
+The project owner chose to **stop at five modules**: omics input, pathway
+enrichment, pathway explorer, protein structure, ligand analysis. Molecular
+docking (F), the research dashboard (G) and report export (H) are cut.
+
+Docking and reports have been **removed from the navigation entirely** rather
+than left as placeholders. A navigation item that leads nowhere is the same
+problem as a button that only looks functional. The Documentation page states
+what is not included and why, and the data model keeps its docking tables so
+the work is not foreclosed.
+
+Note for the abstracts: they mention docking, so that claim needs softening to
+"designed to extend to molecular docking".
+
+### Easier setup: SQLite by default
+
+The application previously required PostgreSQL, which meant a student could
+not run it without installing and configuring a database server first.
+
+- New `app/models/types.py` defines `JSONColumn`, which is JSONB on
+  PostgreSQL and JSON on SQLite. No model knows which database it is on.
+- `database_url` now defaults to `sqlite:///./omics_platform.db`.
+- `create_tables_if_missing()` creates the schema on startup **for SQLite
+  only**. Doing this on PostgreSQL would bypass Alembic and hide schema drift.
+- PostgreSQL remains fully supported via `DATABASE_URL`; docker-compose is
+  unchanged.
+- New `START_HERE.md`: two terminals, no Docker, Windows and Unix instructions.
+
+Verified from scratch: deleted the database file, started the server, all 9
+tables created, an analysis round-tripped through the API.
+
+**A side benefit.** The test suite used to monkey-patch `JSONB.__visit_name__`
+globally and restore it in a `finally`, purely to make PostgreSQL types
+compile on SQLite. `JSONColumn` makes that unnecessary, so the shared mutable
+state is gone. Confirmed `JSONB.__visit_name__` is untouched after a full run.
+
+### Module E: Ligand Analysis
+
+**Files created**: `app/adapters/pubchem.py`, `app/services/ligand_service.py`,
+`app/api/v1/routes/ligands.py`, `tests/unit/test_ligand_service.py`,
+`frontend/src/pages/LigandAnalysis.tsx`, `frontend/src/pages/Documentation.tsx`.
+
+**The key design decision**: descriptors are **computed locally with RDKit**,
+not taken from PubChem, and the RDKit version is recorded with every result.
+Two reasons. A descriptor without the software version behind it is not
+reproducible, and we cannot state the version PubChem used. And keeping both
+sets is a free correctness check — if our molecular weight disagrees with
+PubChem's by more than a gram per mole, the interface says so rather than
+quietly preferring one.
+
+Input type is inferred: a bare number is a CID, a string with structural
+punctuation is SMILES, anything else is a name.
+
+**Tests** (26 new, 186 total). Reference values are published properties, not
+this code's own output: aspirin C9H8O4 / 180.16, caffeine C8H10N4O2 / 194.19
+with zero H-bond donors, imatinib 493.6. Lipinski is tested against
+**ciclosporin**, an approved oral drug that violates the rule — a drug-likeness
+filter that calls every real drug drug-like is not testing anything.
+
+### Bugs found and fixed
+
+1. **An empty SMILES returned zeros for every descriptor.** RDKit parses `""`
+   as a valid molecule with no atoms, so `compute_descriptors("")` succeeded
+   and reported molecular weight 0. That is fabricated data for a molecule
+   that does not exist — the one thing the rules forbid. Now rejected
+   explicitly, in both the descriptor and drawing paths. Caught by a test
+   written before the code was run.
+
+2. **A valid structure became unanalysable when PubChem was down.** The
+   fallback that reads an unrecognised name as SMILES only caught "not found",
+   not "service unreachable", so `CCO` failed outright during a PubChem
+   outage even though RDKit could analyse it locally. Now both are caught, and
+   a service failure is re-raised if the local path does not apply, because
+   "the service is down" and "no such compound" are different facts.
+
+3. **A Python exception class name leaked into the interface** — users saw
+   "(UpstreamUnavailableError)". Now logged, not displayed.
+
+4. **The sidebar still advertised docking** and the footer still said
+   "Phase 2". Both found by looking at the rendered page.
+
+5. **An unidentified structure used its own SMILES as a page heading**, which
+   reads as though that string were the compound's name. Now "Unidentified
+   structure" with an explanation.
+
+### An honest note on PubChem
+
+Throughout this session PubChem returned `PUGREST.ServerBusy` to every
+request — for over forty minutes, across retries spaced up to two minutes
+apart. This is very likely the shared datacenter IP this container runs on
+being rate-limited; it should work normally from a personal machine.
+
+**The name and CID lookup paths are therefore implemented but not yet verified
+against a live successful response.** The SMILES path is fully verified, and
+the failure handling was verified thoroughly, because the outage exercised it
+continuously. This is recorded here rather than glossed over, and should be
+the first thing re-checked when running locally.
+
+### Remaining
+
+- Verify PubChem name/CID lookup against a live response.
+- Settings page is still a placeholder.
+- Reactome, Gene Ontology and Ensembl support remain unimplemented and are
+  refused explicitly rather than substituted.

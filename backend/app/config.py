@@ -25,7 +25,13 @@ class Settings(BaseSettings):
     api_v1_prefix: str = "/api/v1"
 
     # --- Database ---
-    database_url: str = "postgresql+psycopg://omics:omics@localhost:5432/omics"
+    # SQLite by default: a single file, no server, nothing to install. That
+    # is what makes `uvicorn app.main:app` work on a fresh laptop.
+    #
+    # Set DATABASE_URL to a PostgreSQL URL for a real deployment, which is
+    # what docker-compose does. The schema is identical either way; see
+    # app/models/types.py.
+    database_url: str = "sqlite:///./omics_platform.db"
 
     # --- Cache / queue ---
     redis_url: str = "redis://localhost:6379/0"

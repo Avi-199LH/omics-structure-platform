@@ -14,7 +14,7 @@ import uuid
 from datetime import datetime
 
 from sqlalchemy import DateTime, Enum, ForeignKey, String, Text, func
-from sqlalchemy.dialects.postgresql import JSONB
+from app.models.types import JSONColumn
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.database import Base
@@ -131,7 +131,7 @@ class InputIdentifier(Base):
         Enum(MappingStatus, name="mapping_status"), default=MappingStatus.UNMAPPED
     )
     mapping_source: Mapped[str | None] = mapped_column(String(40), nullable=True)
-    candidates: Mapped[dict | None] = mapped_column(JSONB, nullable=True)
+    candidates: Mapped[dict | None] = mapped_column(JSONColumn, nullable=True)
     note: Mapped[str | None] = mapped_column(Text, nullable=True)
 
     input_set: Mapped[InputSet] = relationship(back_populates="identifiers")

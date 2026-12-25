@@ -19,7 +19,7 @@ export function Shell({ children }: { children: ReactNode }) {
             Omics Structure Platform
           </h1>
           <p className="mt-1 text-xs text-navy-400">
-            Pathway · Structure · Docking
+            Omics · Pathway · Structure
           </p>
         </div>
 
@@ -37,7 +37,7 @@ export function Shell({ children }: { children: ReactNode }) {
             <span>
               {capabilities.environment} build
               <br />
-              <span className="text-navy-500">v0.1.0 · Phase 2</span>
+              <span className="text-navy-500">v0.1.0 · five modules</span>
             </span>
           )}
         </div>

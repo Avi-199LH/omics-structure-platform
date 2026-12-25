@@ -1,9 +1,9 @@
 """Persistence tests, against a real database.
 
 Run against SQLite in memory rather than PostgreSQL so the suite stays
-runnable with no infrastructure. The models use two PostgreSQL-specific types
-(JSONB and native enums), so the fixture maps JSONB onto SQLite's JSON — see
-`_sqlite_engine` below. Everything else is portable SQLAlchemy.
+runnable with no infrastructure. The models use `JSONColumn`, which is JSONB
+on PostgreSQL and JSON on SQLite, so no patching is needed here — the same
+mechanism that lets the whole application run on SQLite.
 
 This is a deliberate trade-off and worth being honest about: it tests our
 logic, not PostgreSQL's behaviour. Column types and migrations are verified
@@ -19,9 +19,7 @@ from __future__ import annotations
 
 import pytest
 from sqlalchemy import create_engine
-from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import sessionmaker
-from sqlalchemy.types import JSON
 
 from app.database import Base
 from app.errors import NotFoundError
@@ -37,31 +35,14 @@ from app.services.id_mapping import (
 )
 
 
-@pytest.fixture(autouse=True, scope="module")
-def _map_jsonb_to_sqlite_json():
-    """Teach SQLAlchemy to emit SQLite JSON where the models declare JSONB.
-
-    This mutates a class attribute on a shared SQLAlchemy type, so it is
-    restored afterwards. Leaving it patched would quietly change how JSONB
-    columns compile for every later test in the same process — exactly the kind
-    of cross-test contamination that produces a baffling failure three files
-    away.
-    """
-    original = JSONB.__visit_name__
-    JSONB.__visit_name__ = "JSON"
-    try:
-        yield
-    finally:
-        JSONB.__visit_name__ = original
-
-
 @pytest.fixture
-def db(_map_jsonb_to_sqlite_json):
+def db():
     """A fresh in-memory database per test.
 
-    Depends on the patch fixture explicitly rather than relying on autouse
-    ordering, because the tables are created here and must compile with JSONB
-    already remapped.
+    No type patching: `JSONColumn` compiles to SQLite JSON by itself. This
+    fixture used to monkey-patch JSONB globally and restore it afterwards,
+    which is exactly the kind of shared mutable state that produces a
+    baffling failure three files away.
     """
     engine = create_engine("sqlite://", connect_args={"check_same_thread": False})
     Base.metadata.create_all(engine, checkfirst=True)

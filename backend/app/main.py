@@ -16,6 +16,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.api.v1.router import api_router
 from app.config import get_settings
+from app.database import create_tables_if_missing
 from app.errors import register_error_handlers
 from app.logging_conf import configure_logging
 
@@ -66,3 +67,7 @@ async def _on_startup() -> None:
             "ctx_api_prefix": settings.api_v1_prefix,
         },
     )
+    # On SQLite this creates the schema so the application starts on a fresh
+    # machine with nothing installed. On PostgreSQL it does nothing, because
+    # that path runs Alembic migrations. See app/database.py.
+    create_tables_if_missing()

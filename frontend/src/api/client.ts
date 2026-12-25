@@ -366,3 +366,53 @@ export function coordinatesUrl(
     structure.external_id,
   )}/coordinates?fmt=${fmt}`
 }
+
+// -- Module E: ligand analysis ------------------------------------------
+
+export interface LigandDescriptors {
+  molecular_weight: number
+  exact_mass: number
+  logp: number
+  hbd: number
+  hba: number
+  rotatable_bonds: number
+  tpsa: number
+  heavy_atoms: number
+  rings: number
+  aromatic_rings: number
+  formal_charge: number
+  canonical_smiles: string
+  molecular_formula: string
+  /** Software and version behind every number above. */
+  computed_with: string
+  lipinski_violations: string[]
+}
+
+export interface PubChemInfo {
+  cid: number
+  name: string | null
+  iupac_name: string | null
+  inchikey: string | null
+  molecular_formula: string | null
+  url: string
+  properties: Record<string, unknown>
+}
+
+export interface LigandResponse {
+  query: string
+  structure_source: string
+  descriptors: LigandDescriptors
+  /** 2D depiction drawn by RDKit on the server. */
+  svg_2d: string
+  pubchem: PubChemInfo | null
+  alternative_cids: number[]
+  notes: string[]
+  lipinski_thresholds: Record<string, number>
+}
+
+/** Analyse a ligand by compound name, PubChem CID or SMILES string. */
+export function analyseLigand(query: string): Promise<LigandResponse> {
+  return apiFetch<LigandResponse>(
+    `/ligands/analyse?query=${encodeURIComponent(query)}`,
+  )
+}

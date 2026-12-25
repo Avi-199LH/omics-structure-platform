@@ -1,9 +1,14 @@
 /**
- * The nine primary sections, in workflow order.
+ * The primary sections, in workflow order.
  *
  * The order is the scientific workflow itself: data in, pathways, proteins,
- * ligands, docking, then reporting. A researcher reading the sidebar top to
- * bottom is reading the analysis pipeline.
+ * then ligands. A researcher reading the sidebar top to bottom is reading the
+ * analysis pipeline.
+ *
+ * Molecular docking and report export were deliberately cut from scope. They
+ * are not listed here, because a navigation item that leads nowhere is the
+ * same problem as a button that only looks functional. The Documentation
+ * section says plainly what is not included and why.
  *
  * `requires` names the capability (from /health/capabilities) a section needs.
  * A section whose capability is missing is still shown, but disabled with the
@@ -22,8 +27,6 @@ export const NAV_ITEMS: NavItem[] = [
   { path: '/pathways', label: 'Pathway Explorer', description: 'Interactive KEGG maps' },
   { path: '/proteins', label: 'Protein Structure', description: 'Experimental and predicted structures' },
   { path: '/ligands', label: 'Ligand Analysis', description: 'Compounds and descriptors', requires: 'chemistry' },
-  { path: '/docking', label: 'Molecular Docking', description: 'AutoDock Vina jobs', requires: 'docking_engine' },
-  { path: '/reports', label: 'Reports', description: 'Export PDF and CSV' },
   { path: '/documentation', label: 'Documentation', description: 'Methods, sources and limitations' },
   { path: '/settings', label: 'Settings', description: 'Organism and analysis parameters' },
 ]

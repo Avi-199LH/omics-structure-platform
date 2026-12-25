@@ -16,7 +16,7 @@ import uuid
 from datetime import datetime
 
 from sqlalchemy import DateTime, Enum, Float, ForeignKey, Index, String, Text, func
-from sqlalchemy.dialects.postgresql import JSONB
+from app.models.types import JSONColumn
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.database import Base
@@ -82,7 +82,7 @@ class EnrichmentRun(Base):
     retrieved_at: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True), nullable=True
     )
-    software_versions: Mapped[dict | None] = mapped_column(JSONB, nullable=True)
+    software_versions: Mapped[dict | None] = mapped_column(JSONColumn, nullable=True)
 
     pathways_tested: Mapped[int] = mapped_column(default=0)
     significant_count: Mapped[int] = mapped_column(default=0)
@@ -128,7 +128,7 @@ class EnrichmentResult(Base):
 
     # The genes actually driving the hit. Clicking a pathway in the UI shows
     # these, and they are the starting point for the protein module.
-    overlapping_genes: Mapped[list] = mapped_column(JSONB, default=list)
+    overlapping_genes: Mapped[list] = mapped_column(JSONColumn, default=list)
 
     run: Mapped[EnrichmentRun] = relationship(back_populates="results")
 

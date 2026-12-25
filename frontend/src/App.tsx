@@ -5,6 +5,8 @@ import { OmicsAnalysis } from './pages/OmicsAnalysis'
 import { Overview } from './pages/Overview'
 import { PathwayExplorer } from './pages/PathwayExplorer'
 import { Placeholder } from './pages/Placeholder'
+import Documentation from './pages/Documentation'
+import LigandAnalysis from './pages/LigandAnalysis'
 import ProteinStructure from './pages/ProteinStructure'
 
 /**
@@ -26,22 +28,8 @@ export default function App() {
           <Route path="/omics" element={<OmicsAnalysis />} />
           <Route path="/pathways" element={<PathwayExplorer />} />
           <Route path="/proteins" element={<ProteinStructure />} />
-          <Route
-            path="/ligands"
-            element={<Placeholder title="Ligand Analysis" module="E" phase="Phase 5" />}
-          />
-          <Route
-            path="/docking"
-            element={<Placeholder title="Molecular Docking" module="F" phase="Phase 6" />}
-          />
-          <Route
-            path="/reports"
-            element={<Placeholder title="Reports" module="H" phase="Phase 7" />}
-          />
-          <Route
-            path="/documentation"
-            element={<Placeholder title="Documentation" module="-" phase="Phase 8" />}
-          />
+          <Route path="/ligands" element={<LigandAnalysis />} />
+          <Route path="/documentation" element={<Documentation />} />
           <Route
             path="/settings"
             element={<Placeholder title="Settings" module="-" phase="Phase 3" />}

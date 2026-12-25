@@ -14,7 +14,7 @@ import uuid
 from datetime import datetime
 
 from sqlalchemy import DateTime, Enum, Float, ForeignKey, String, Text, func
-from sqlalchemy.dialects.postgresql import JSONB
+from app.models.types import JSONColumn
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.database import Base
@@ -75,7 +75,7 @@ class StructureRef(Base):
 
     title: Mapped[str | None] = mapped_column(Text, nullable=True)
     coordinates_url: Mapped[str | None] = mapped_column(Text, nullable=True)
-    extra: Mapped[dict | None] = mapped_column(JSONB, nullable=True)
+    extra: Mapped[dict | None] = mapped_column(JSONColumn, nullable=True)
 
     retrieved_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now()
@@ -106,8 +106,8 @@ class LigandRecord(Base):
     smiles: Mapped[str] = mapped_column(Text)
     inchikey: Mapped[str | None] = mapped_column(String(32), nullable=True, index=True)
 
-    pubchem_properties: Mapped[dict | None] = mapped_column(JSONB, nullable=True)
-    rdkit_descriptors: Mapped[dict | None] = mapped_column(JSONB, nullable=True)
+    pubchem_properties: Mapped[dict | None] = mapped_column(JSONColumn, nullable=True)
+    rdkit_descriptors: Mapped[dict | None] = mapped_column(JSONColumn, nullable=True)
 
     retrieved_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now()
@@ -162,11 +162,11 @@ class DockingJob(Base):
     seed: Mapped[int | None] = mapped_column(nullable=True)
 
     # How the receptor was prepared. Every choice matters to the result.
-    preparation_notes: Mapped[dict | None] = mapped_column(JSONB, nullable=True)
+    preparation_notes: Mapped[dict | None] = mapped_column(JSONColumn, nullable=True)
     engine_version: Mapped[str | None] = mapped_column(String(80), nullable=True)
 
     # Poses: [{mode, affinity_kcal_mol, rmsd_lb, rmsd_ub}, ...]
-    poses: Mapped[list | None] = mapped_column(JSONB, nullable=True)
+    poses: Mapped[list | None] = mapped_column(JSONColumn, nullable=True)
     output_path: Mapped[str | None] = mapped_column(Text, nullable=True)
 
     created_at: Mapped[datetime] = mapped_column(
