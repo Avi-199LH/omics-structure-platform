@@ -5,11 +5,13 @@ import { OmicsAnalysis } from './pages/OmicsAnalysis'
 import { Overview } from './pages/Overview'
 import { PathwayExplorer } from './pages/PathwayExplorer'
 import { Placeholder } from './pages/Placeholder'
+import ProteinStructure from './pages/ProteinStructure'
 
 /**
  * Route table.
  *
- * Only Overview is implemented. Every other section renders `Placeholder`,
+ * Overview, Omics Analysis, Pathway Explorer and Protein Structure are
+ * implemented. Every other section renders `Placeholder`,
  * which states plainly which phase will build it rather than showing a mock
  * dashboard. A screen that looks finished and does nothing is worse than an
  * honest "not built yet": it makes it impossible to tell real progress from
@@ -23,10 +25,7 @@ export default function App() {
           <Route path="/" element={<Overview />} />
           <Route path="/omics" element={<OmicsAnalysis />} />
           <Route path="/pathways" element={<PathwayExplorer />} />
-          <Route
-            path="/proteins"
-            element={<Placeholder title="Protein Structure" module="D" phase="Phase 5" />}
-          />
+          <Route path="/proteins" element={<ProteinStructure />} />
           <Route
             path="/ligands"
             element={<Placeholder title="Ligand Analysis" module="E" phase="Phase 5" />}

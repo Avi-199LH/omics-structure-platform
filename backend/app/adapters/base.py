@@ -200,7 +200,14 @@ class BaseAdapter:
                     ),
                 )
 
-        url = f"{self.base_url.rstrip('/')}/{path.lstrip('/')}"
+        # An absolute URL is passed through unchanged. Some sources serve
+        # metadata and bulk files from different hosts (RCSB's data.rcsb.org
+        # and files.rcsb.org), and both must go through this method's retry,
+        # timeout and User-Agent handling rather than a bare httpx call.
+        if path.startswith(("http://", "https://")):
+            url = path
+        else:
+            url = f"{self.base_url.rstrip('/')}/{path.lstrip('/')}"
         headers = {
             "User-Agent": self._settings.http_user_agent,
             "Accept": accept,

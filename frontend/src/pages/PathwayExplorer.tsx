@@ -1,4 +1,5 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { Link, useSearchParams } from 'react-router-dom'
 import {
   ApiError,
   fetchPathwayMap,
@@ -31,20 +32,38 @@ const SUGGESTED = [
 ]
 
 export function PathwayExplorer() {
-  const [pathwayId, setPathwayId] = useState('hsa04110')
-  const [geneText, setGeneText] = useState('')
+  const [searchParams] = useSearchParams()
+  const [pathwayId, setPathwayId] = useState(searchParams.get('id') ?? 'hsa04110')
+  const [geneText, setGeneText] = useState(searchParams.get('genes') ?? '')
   const [data, setData] = useState<PathwayMapData | null>(null)
   const [selected, setSelected] = useState<PathwayNode | null>(null)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<ApiError | null>(null)
 
-  async function load(id: string) {
+  // When arriving from the enrichment table, the pathway and the user's genes
+  // are both in the URL, so the map opens already highlighted. This is the hop
+  // the whole platform is built around: a row in a results table becomes a
+  // diagram you can interrogate, without retyping anything.
+  //
+  // `load` reads the current gene text, so it is called from an effect with
+  // the incoming values rather than from render. The ref guards against
+  // re-running when the user later edits the fields by hand.
+  const autoLoaded = useRef(false)
+  useEffect(() => {
+    const id = searchParams.get('id')
+    if (!id || autoLoaded.current) return
+    autoLoaded.current = true
+    void load(id, searchParams.get('genes') ?? '')
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [searchParams])
+
+  async function load(id: string, genesOverride?: string) {
     setLoading(true)
     setError(null)
     setSelected(null)
     setPathwayId(id)
 
-    const genes = geneText
+    const genes = (genesOverride ?? geneText)
       .split(/[\s,]+/)
       .map((g) => g.trim())
       .filter(Boolean)
@@ -200,11 +219,28 @@ export function PathwayExplorer() {
                   {selected.kegg_ids.join(', ') || 'no identifiers'}
                 </div>
 
-                {isGeneLike(selected) && (
-                  <p className="text-xs text-navy-500">
-                    Opening this protein's structure is Module D, scheduled for
-                    Phase 5. The identifiers above are what will be passed to it.
-                  </p>
+                {isGeneLike(selected) && selected.kegg_ids.length > 0 && (
+                  <div className="space-y-1">
+                    {/* A KEGG complex box covers several genes, so each one
+                        gets its own link rather than silently using the first.
+                        A single gene is the common case and renders as one
+                        button. */}
+                    {selected.kegg_ids.map((keggId) => (
+                      <Link
+                        key={keggId}
+                        to={`/proteins?id=${encodeURIComponent(keggId)}`}
+                        className="block rounded bg-accent-600 px-3 py-1.5 text-center text-xs font-medium text-white hover:bg-accent-500"
+                      >
+                        {selected.kegg_ids.length > 1
+                          ? `Structures for ${keggId} →`
+                          : 'View protein structure →'}
+                      </Link>
+                    ))}
+                    <p className="text-xs text-navy-500">
+                      Opens UniProt identity plus experimental and predicted
+                      structures for this gene.
+                    </p>
+                  </div>
                 )}
                 {selected.entry_type === 'map' && (
                   <button

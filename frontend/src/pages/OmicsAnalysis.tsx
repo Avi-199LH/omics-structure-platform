@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { Link } from 'react-router-dom'
 import {
   ApiError,
   createAnalysis,
@@ -219,7 +220,11 @@ export function OmicsAnalysis() {
       {enrichment && (
         <>
           <EnrichmentChart results={enrichment.results} threshold={threshold} />
-          <EnrichmentTable response={enrichment} threshold={threshold} />
+          <EnrichmentTable
+            response={enrichment}
+            threshold={threshold}
+            queryGenes={mapping?.mapped_kegg_gene_ids ?? []}
+          />
           <Provenance provenance={enrichment.provenance} />
         </>
       )}
@@ -304,9 +309,11 @@ function IdentifierTable({ identifiers }: { identifiers: MappedIdentifier[] }) {
 function EnrichmentTable({
   response,
   threshold,
+  queryGenes,
 }: {
   response: EnrichmentResponse
   threshold: number
+  queryGenes: string[]
 }) {
   return (
     <section className="rounded border border-navy-200 bg-white">
@@ -330,7 +337,8 @@ function EnrichmentTable({
               <th className="px-3 py-2 font-medium">Expected</th>
               <th className="px-3 py-2 font-medium">Fold</th>
               <th className="px-3 py-2 font-medium">p</th>
-              <th className="px-5 py-2 font-medium">q (FDR)</th>
+              <th className="px-3 py-2 font-medium">q (FDR)</th>
+              <th className="px-5 py-2 font-medium" />
             </tr>
           </thead>
           <tbody>
@@ -360,7 +368,18 @@ function EnrichmentTable({
                 <td className="px-3 py-2 font-mono">{r.expected_count}</td>
                 <td className="px-3 py-2 font-mono">{r.fold_enrichment.toFixed(1)}×</td>
                 <td className="px-3 py-2 font-mono">{r.p_value.toExponential(1)}</td>
-                <td className="px-5 py-2 font-mono">{r.q_value.toExponential(1)}</td>
+                <td className="px-3 py-2 font-mono">{r.q_value.toExponential(1)}</td>
+                <td className="px-5 py-2 whitespace-nowrap">
+                  {/* The hop the platform is built around: open this pathway
+                      as a diagram with the user's own genes already
+                      highlighted, no retyping. */}
+                  <Link
+                    to={`/pathways?id=${encodeURIComponent(r.term_id)}&genes=${encodeURIComponent(queryGenes.join(','))}`}
+                    className="rounded border border-navy-200 px-2 py-1 text-[11px] text-accent-600 hover:bg-navy-50"
+                  >
+                    View map →
+                  </Link>
+                </td>
               </tr>
             ))}
           </tbody>

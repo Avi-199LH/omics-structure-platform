@@ -7,16 +7,16 @@ once the service behind it genuinely works.
 
 from fastapi import APIRouter
 
-from app.api.v1.routes import analyses, health, omics, pathways
+from app.api.v1.routes import analyses, health, omics, pathways, proteins
 
 api_router = APIRouter()
 api_router.include_router(health.router)
 api_router.include_router(analyses.router)
 api_router.include_router(omics.router)
 api_router.include_router(pathways.router)
+api_router.include_router(proteins.router)
 
 # Mounted in later phases, as each module's service layer is implemented:
-#   proteins.router    - Module D, UniProt / RCSB / AlphaFold
 #   ligands.router     - Module E, PubChem and RDKit
 #   docking.router     - Module F, AutoDock Vina jobs
 #   reports.router     - Module H, PDF and CSV export

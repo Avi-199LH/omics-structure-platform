@@ -41,6 +41,10 @@ export default {
           // A computational prediction. Deliberately a different hue, never a
           // lighter shade of the experimental colour.
           predicted: '#a4681f',
+          // Tinted backgrounds for badges. Text sits in the full-strength
+          // colour above, which meets contrast on these.
+          experimentalSoft: '#e6f4ee',
+          predictedSoft: '#fbf0e2',
           // A feature this deployment genuinely cannot perform.
           unavailable: '#7c7f8a',
         },

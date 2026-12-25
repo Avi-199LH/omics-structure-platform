@@ -475,3 +475,144 @@ binary runs. Tested RDKit and Meeko: both install as wheels.
 Deliverable: `plan/ARCHITECTURE_AND_ROADMAP.md` — architecture, module
 boundaries, the KEGG licensing constraint, compute budget, nine milestones, MVP
 definition and validation plan.
+
+---
+
+## Module D — Protein Structure Analysis (Phase 5)
+
+### What was implemented
+
+The pathway-to-protein hop that completes the MVP loop, and the protein
+structure module itself. A user can now go from a list of gene IDs all the way
+to a 3D structure without leaving the application or copying an identifier by
+hand:
+
+    gene list -> mapping -> enrichment -> pathway map -> click a gene
+              -> UniProt identity + RCSB structures + AlphaFold model -> 3D
+
+**The scientific point of this module is one distinction**: a structure that
+was *measured* and a structure that was *computed* are different kinds of
+evidence. They are never merged into one ranking, never share a colour, and
+never appear without a label saying which they are.
+
+### Files created
+
+- `backend/app/adapters/structures.py` — RCSB PDB and AlphaFold DB adapters,
+  the `StructureSummary` type (whose `kind` field has no default), and
+  `fetch_coordinates`.
+- `backend/app/services/structure_service.py` — combines UniProt, RCSB and
+  AlphaFold into one report; resolves an accession, gene symbol or KEGG gene ID.
+- `backend/app/api/v1/routes/proteins.py` — `GET /proteins/{identifier}` and
+  `GET /structures/{kind}/{id}/coordinates`.
+- `backend/tests/unit/test_structures.py` — 17 tests on identifier validation
+  and the evidence-kind boundary.
+- `backend/tests/unit/test_structure_service.py` — 8 tests on ranking and on
+  honesty when something is missing.
+- `frontend/src/components/viz/StructureViewer.tsx` — 3Dmol.js viewer.
+- `frontend/src/pages/ProteinStructure.tsx` — Module D page.
+- `frontend/src/types/3dmol.d.ts` — narrow type declaration for 3Dmol.
+
+### Files modified
+
+- `backend/app/adapters/base.py` — `fetch` now accepts an absolute URL, so a
+  source that serves metadata and files from different hosts still goes
+  through one retry/timeout/User-Agent path.
+- `backend/app/api/v1/router.py` — mounts the proteins router.
+- `frontend/src/api/client.ts` — protein types, `fetchProtein`,
+  `coordinatesUrl`.
+- `frontend/src/App.tsx` — `/proteins` now renders the real page.
+- `frontend/src/pages/PathwayExplorer.tsx` — gene nodes link to the protein
+  page; a complex links each of its member genes separately.
+- `frontend/src/pages/OmicsAnalysis.tsx` — "View map" per enriched pathway.
+- `tailwind.config.ts` — tinted badge backgrounds for the evidence colours.
+
+### Design decisions, with reasons
+
+**Coordinates are served by our backend, not fetched by the browser.** Both
+hosts allow cross-origin reads, so the browser *could* fetch them. Module F
+will dock a structure, and a docking result is only reproducible if the file
+that was docked is the file the user looked at. One fetch path guarantees
+that.
+
+**Experimental structures are ranked by resolution; the prediction is always
+last.** A prediction is not a low-scoring measurement, and sorting them into
+one list would imply a comparison that cannot be made.
+
+**The structure that opens first is the most complete one, not the sharpest.**
+See "bugs found" below.
+
+**We do not predict structures.** AlphaFold DB's existing models are
+retrieved. The provider interface is shaped so another service could be added
+without changing anything downstream.
+
+### Tests performed
+
+- 160 backend tests pass (was 135; 25 new).
+- Live checks against all three services: UniProt P04637 (393 aa, 318 PDB
+  cross-references), RCSB 1TUP (X-ray, 2.2 Å), AlphaFold AF-P04637-F1 (v6).
+- Identifier resolution verified for all three accepted forms: `P04637`,
+  `TP53` and `hsa:983` each resolve to the right protein.
+- pLDDT confirmed present in the B-factor column of the retrieved file:
+  3,060 atoms, range 32.78–98.69, mean 75.8.
+- The whole hop driven in a real browser: pathway map -> click TP53 ->
+  `/proteins?id=hsa%3A7157` -> "Cellular tumor antigen p53" with a rendered
+  structure. No console errors, no failed requests.
+
+**A real validation signal**: the AlphaFold model of p53 renders with its
+DNA-binding domain in high-confidence blue and both termini in very-low
+orange. That matches what is known about p53 — its transactivation domain and
+C-terminus are intrinsically disordered. The colouring is reading genuine
+per-residue confidence, not decoration.
+
+### Bugs found and fixed
+
+1. **AlphaFold's 400 vs 404.** A well-formed accession with no model returns
+   404; a malformed one returns 400. Only 404 was handled, so a typo surfaced
+   as "alphafold_db rejected the request (HTTP 400)". Accessions are now
+   validated before the call.
+
+2. **The sharpest structure of p53 is not a structure of p53.** The page
+   opened 1AIE — 1.5 Å, and 31 of p53's 393 residues, the tetramerisation
+   domain alone. It rendered as a single helix labelled "Cellular tumor
+   antigen p53". A reader who did not check would come away with a false
+   picture. Fixed by retrieving the modelled residue count, showing it as a
+   column, and choosing the structure to *open* by coverage rather than
+   resolution. p53 now opens 1H26: 1,092 residues at 2.24 Å. **Found by
+   rendering the page and looking at it; no test would have caught this,
+   because nothing was incorrect — it was misleading.**
+
+3. **Cartoons rendered entirely grey.** 3Dmol's `colorscheme: 'ssPyMOL'` does
+   not apply and fails silently. Confirmed by sampling pixels out of the
+   rendered canvas (every non-background bucket had r≈g≈b), not by guessing.
+   Replaced with per-chain colouring, which is more informative anyway: 1H26
+   is a five-chain complex, and that was invisible before.
+
+4. **react-router-dom carried two advisories** (one high: open redirect via
+   backslash in `<Link>`). Pre-existing, unrelated to this module. Upgraded
+   6.28 → 7.18.8; typecheck and build clean, audit now reports zero.
+
+### Scientific limitations
+
+- Only the first 8 PDB entries per protein are retrieved, and the interface
+  says so when more exist. A protein with 318 entries is not fully surveyed.
+- Gene symbols resolve through UniProt's reviewed entries only; an unreviewed
+  protein will not be found by symbol.
+- AlphaFold models contain no ligands, cofactors, metals or waters, and
+  represent one conformation. This is stated on every prediction in the
+  interface, because docking into one without knowing it produces confident
+  nonsense.
+- `mean_plddt` is deliberately left null: AlphaFold's API does not report it,
+  and a summary number computed by us would not be theirs. The viewer colours
+  by the real per-residue values instead.
+
+### Remaining
+
+- Modules E (ligand), F (docking), G (dashboard), H (reports).
+- Reactome and Gene Ontology sources (currently refused, never substituted).
+- Ensembl identifier mapping (recognised, unsupported).
+
+### Next recommended step
+
+Module E, ligand analysis: PubChem search and RDKit descriptors. It is the
+remaining input that Module F needs, and PubChem's behaviour under load is
+already handled by the adapter's retry logic.

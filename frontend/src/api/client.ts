@@ -304,3 +304,65 @@ export function fetchPathwayMap(
     `/pathways/${encodeURIComponent(pathwayId)}/map${query}`,
   )
 }
+
+// -- Module D: protein structure ----------------------------------------
+
+export interface StructureSummary {
+  /** 'experimental' or 'predicted'. Never absent: see the backend schema. */
+  kind: 'experimental' | 'predicted'
+  source: string
+  external_id: string
+  title: string | null
+  experimental_method: string | null
+  resolution_angstrom: number | null
+  modelled_residue_count: number | null
+  model_version: string | null
+  mean_plddt: number | null
+  coordinates_url: string | null
+  cif_url: string | null
+  source_url: string
+  confidence_note: string | null
+}
+
+export interface ProteinResponse {
+  accession: string
+  uniprot_id: string | null
+  protein_name: string | null
+  gene_symbol: string | null
+  organism_name: string | null
+  sequence: string | null
+  sequence_length: number | null
+  reviewed: boolean
+  uniprot_url: string
+  structures: StructureSummary[]
+  total_pdb_entries: number
+  alphafold_available: boolean
+  default_structure_id: string | null
+  notes: string[]
+}
+
+/** Look up a protein by UniProt accession, gene symbol or KEGG gene ID. */
+export function fetchProtein(
+  identifier: string,
+  organism = 'hsa',
+): Promise<ProteinResponse> {
+  return apiFetch<ProteinResponse>(
+    `/proteins/${encodeURIComponent(identifier)}?organism=${encodeURIComponent(organism)}`,
+  )
+}
+
+/**
+ * URL for a structure's coordinates, served by our backend.
+ *
+ * Deliberately not a direct link to files.rcsb.org or alphafold.ebi.ac.uk:
+ * Module F must dock the same bytes that were displayed here, and that only
+ * holds if one place fetches them.
+ */
+export function coordinatesUrl(
+  structure: StructureSummary,
+  fmt: 'pdb' | 'cif' = 'pdb',
+): string {
+  return `${API_BASE}/structures/${structure.kind}/${encodeURIComponent(
+    structure.external_id,
+  )}/coordinates?fmt=${fmt}`
+}
