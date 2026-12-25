@@ -47,24 +47,12 @@ export default function Settings() {
 
       <Field
         label="Background set"
-        help="The population your gene list is compared against. This is the single most consequential setting on this page: the same gene list gives different p-values against different backgrounds."
+        help="The population your gene list is compared against. It matters a lot: the same gene list gives different p-values against different backgrounds."
       >
-        <div className="space-y-2">
-          <Radio
-            name="background"
-            checked={settings.backgroundMode === 'ANNOTATED_IN_SOURCE'}
-            onChange={() => update({ backgroundMode: 'ANNOTATED_IN_SOURCE' })}
-            title="All annotated genes"
-            description="Every gene KEGG annotates for this organism (about 9,500 for human). This is what most published tools use, so results are comparable with them. The default."
-          />
-          <Radio
-            name="background"
-            checked={settings.backgroundMode === 'USER_SUPPLIED'}
-            onChange={() => update({ backgroundMode: 'USER_SUPPLIED' })}
-            title="Only the genes you measured"
-            description="Restricts the background to genes your experiment could actually have detected. More defensible statistically — a gene your assay cannot see was never going to appear — but results are not comparable with published analyses."
-          />
-        </div>
+        <p className="text-sm text-navy-800">
+          All genes KEGG annotates for this organism (about 9,500 for human).
+          This is fixed, and it is recorded with every run.
+        </p>
       </Field>
 
       <Field
@@ -183,42 +171,6 @@ function Field({
       <p className="mb-3 mt-0.5 text-xs leading-relaxed text-navy-500">{help}</p>
       {children}
     </section>
-  )
-}
-
-function Radio({
-  name,
-  checked,
-  onChange,
-  title,
-  description,
-}: {
-  name: string
-  checked: boolean
-  onChange: () => void
-  title: string
-  description: string
-}) {
-  return (
-    <label
-      className={`flex cursor-pointer gap-3 rounded border p-3 ${
-        checked ? 'border-accent-500 bg-accent-50' : 'border-navy-200 hover:bg-navy-50'
-      }`}
-    >
-      <input
-        type="radio"
-        name={name}
-        checked={checked}
-        onChange={onChange}
-        className="mt-1"
-      />
-      <span>
-        <span className="block text-sm font-medium text-navy-900">{title}</span>
-        <span className="mt-0.5 block text-xs leading-relaxed text-navy-600">
-          {description}
-        </span>
-      </span>
-    </label>
   )
 }
 

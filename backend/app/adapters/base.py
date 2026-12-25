@@ -115,6 +115,8 @@ _memory_cache = _MemoryCache()
 
 
 def _get_redis():  # pragma: no cover - exercised only with Redis present
+    if not get_settings().redis_url:
+        return None
     try:
         import redis
 

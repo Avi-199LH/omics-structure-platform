@@ -2,12 +2,19 @@
 
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import UTC, datetime
+from typing import Annotated
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import AfterValidator, BaseModel, ConfigDict, Field
 
 from app.models.analysis import OmicsType
 from app.models.enrichment import EnrichmentSource
+
+# SQLite stores UTC but forgets to say so. Without this label the browser shows
+# the UTC clock time as if it were local time.
+UtcDatetime = Annotated[
+    datetime, AfterValidator(lambda d: d if d.tzinfo else d.replace(tzinfo=UTC))
+]
 
 
 class AnalysisCreate(BaseModel):
@@ -32,8 +39,8 @@ class AnalysisOut(BaseModel):
     description: str | None
     organism: str
     omics_type: OmicsType
-    created_at: datetime
-    updated_at: datetime
+    created_at: UtcDatetime
+    updated_at: UtcDatetime
 
 
 class InputSetSummary(BaseModel):
@@ -45,7 +52,7 @@ class InputSetSummary(BaseModel):
     unique_count: int
     mapped_count: int
     mapping_rate: float
-    created_at: datetime
+    created_at: UtcDatetime
 
 
 class EnrichmentRunSummary(BaseModel):
@@ -61,7 +68,7 @@ class EnrichmentRunSummary(BaseModel):
     significant_count: int
     significance_threshold: float
     source_version: str | None
-    created_at: datetime
+    created_at: UtcDatetime
 
 
 class AnalysisDetail(AnalysisOut):

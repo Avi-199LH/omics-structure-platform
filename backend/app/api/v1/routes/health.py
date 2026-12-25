@@ -80,6 +80,12 @@ def _check_database() -> dict[str, Any]:
 
 
 def _check_redis() -> dict[str, Any]:
+    if not get_settings().redis_url:
+        return {
+            "available": True,
+            "backend": "in_process",
+            "reason": "Using in-memory caching. It is cleared when the backend restarts.",
+        }
     try:
         import redis
 
@@ -94,8 +100,7 @@ def _check_redis() -> dict[str, Any]:
             "backend": "in_process",
             "reason": (
                 "Redis is not reachable. External database responses are cached "
-                "in process memory instead, which is slower across restarts and "
-                "means background docking jobs cannot be queued."
+                "in process memory instead, which is slower across restarts."
             ),
         }
 

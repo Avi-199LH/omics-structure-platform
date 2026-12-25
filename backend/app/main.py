@@ -30,13 +30,12 @@ app = FastAPI(
     version="0.1.0",
     description=(
         "Integrated platform linking omics interpretation with KEGG pathway "
-        "enrichment, protein structure retrieval and molecular docking.\n\n"
+        "enrichment, protein structure retrieval and ligand analysis.\n\n"
         "**Scientific note.** Enrichment statistics are computed with a "
         "hypergeometric over-representation test and Benjamini-Hochberg FDR "
         "correction; the background set used is recorded on every run. "
         "Structures are labelled as experimentally determined or computationally "
-        "predicted and are never presented as equivalent. Docking scores are "
-        "scoring-function estimates, not measured binding affinities."
+        "predicted and are never presented as equivalent."
     ),
     docs_url="/docs",
     openapi_url="/openapi.json",

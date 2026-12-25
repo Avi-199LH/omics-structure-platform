@@ -29,13 +29,13 @@ export interface AnalysisSettings {
   /** KEGG organism code. */
   organism: string
   /**
-   * ANNOTATED_IN_SOURCE: every gene KEGG annotates for this organism.
+   * annotated_in_source: every gene KEGG annotates for this organism.
    * Comparable with published tools, which is why it is the default.
    *
-   * USER_SUPPLIED: only the genes the experiment actually measured. More
+   * user_supplied: only the genes the experiment actually measured. More
    * defensible statistically, but not comparable with anything else.
    */
-  backgroundMode: 'ANNOTATED_IN_SOURCE' | 'USER_SUPPLIED'
+  backgroundMode: 'annotated_in_source' | 'user_supplied'
   /** q-value below which a pathway is called significant. */
   significanceThreshold: number
   /** Pathways smaller than this are excluded before correction. */
@@ -46,7 +46,7 @@ export interface AnalysisSettings {
 
 export const DEFAULT_SETTINGS: AnalysisSettings = {
   organism: 'hsa',
-  backgroundMode: 'ANNOTATED_IN_SOURCE',
+  backgroundMode: 'annotated_in_source',
   significanceThreshold: 0.05,
   minPathwaySize: 5,
   maxPathwaySize: 500,
@@ -59,7 +59,7 @@ export const ORGANISMS = [
   { code: 'dre', name: 'Danio rerio (zebrafish)' },
 ] as const
 
-const STORAGE_KEY = 'omics-platform.analysis-settings'
+const STORAGE_KEY = 'omics-platform.analysis-settings.v2'
 
 interface SettingsContextValue {
   settings: AnalysisSettings

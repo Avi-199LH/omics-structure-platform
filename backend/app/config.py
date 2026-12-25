@@ -34,7 +34,10 @@ class Settings(BaseSettings):
     database_url: str = "sqlite:///./omics_platform.db"
 
     # --- Cache / queue ---
-    redis_url: str = "redis://localhost:6379/0"
+    # Optional. Empty means "cache in memory", which is all a laptop needs.
+    # docker-compose sets REDIS_URL. It is not on by default because every
+    # lookup would first wait several seconds for a server that is not there.
+    redis_url: str = ""
 
     # --- CORS ---
     # The frontend dev server. In production the frontend is served by the same

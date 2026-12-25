@@ -1,7 +1,7 @@
 [project]
 name = "omics-structure-platform-backend"
 version = "0.1.0"
-description = "Integrated omics, KEGG pathway, protein structure and molecular docking platform"
+description = "Integrated omics, KEGG pathway, protein structure and ligand analysis platform"
 requires-python = ">=3.11"
 
 dependencies = [
@@ -33,6 +33,11 @@ dev = [
     "respx>=0.21",
     "ruff>=0.8",
 ]
+
+# Named explicitly because `migrations` sits beside `app`, and setuptools
+# refuses to guess which of the two is the package.
+[tool.setuptools.packages.find]
+include = ["app*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

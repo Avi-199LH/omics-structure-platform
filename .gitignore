@@ -10,3 +10,7 @@ dist/
 *.egg-info/
 .DS_Store
 /backend/docking_output/
+
+# Local database: created automatically, never shared
+backend/omics_platform.db
+*.db
