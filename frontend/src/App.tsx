@@ -1,6 +1,7 @@
 import { Route, Routes } from 'react-router-dom'
 import { Shell } from './components/layout/Shell'
 import { CapabilityProvider } from './lib/CapabilityContext'
+import { OmicsAnalysis } from './pages/OmicsAnalysis'
 import { Overview } from './pages/Overview'
 import { Placeholder } from './pages/Placeholder'
 
@@ -19,10 +20,7 @@ export default function App() {
       <Shell>
         <Routes>
           <Route path="/" element={<Overview />} />
-          <Route
-            path="/omics"
-            element={<Placeholder title="Omics Analysis" module="A" phase="Phase 4" />}
-          />
+          <Route path="/omics" element={<OmicsAnalysis />} />
           <Route
             path="/pathways"
             element={<Placeholder title="Pathway Explorer" module="C" phase="Phase 4" />}

@@ -5,6 +5,89 @@ comes next. Updated at the end of every working session.
 
 ---
 
+## Session 4 — 2026-12-25 — Persistence and the Omics Analysis page
+
+### What was implemented
+
+**Persistence layer** (`backend/app/services/persistence.py`)
+Saves analyses, mappings and enrichment runs. Kept separate from the services
+that compute things, so every statistical test in the suite still runs with no
+database at all. Mapping failures are stored alongside successes: storing only
+what mapped would make the mapping rate unverifiable afterwards, and that rate
+is what tells a reader whether to trust the enrichment.
+
+**Analysis routes** (`backend/app/api/v1/routes/analyses.py`)
+`POST /analyses`, `GET /analyses`, `GET /analyses/{id}` with full history.
+Mapping and enrichment now accept an optional `analysis_id`, so a throwaway
+check of a gene list stays cheap while a real run is recorded. Enrichment
+additionally requires `input_set_id` to save, so a stored run always traces
+back to the exact mapping that produced its query.
+
+**Omics Analysis page** (`frontend/src/pages/OmicsAnalysis.tsx`)
+The first fully working screen. Paste or load a gene list, map it, inspect what
+failed, then run enrichment. Deliberately two steps rather than one button: a
+60% mapping rate invalidates whatever enrichment follows, and hiding the
+mapping behind an automatic "analyse" action would hide the thing the
+researcher most needs to check. A rate below 70% raises a visible warning.
+
+**Enrichment chart** (`frontend/src/components/viz/EnrichmentChart.tsx`)
+Horizontal bars of −log10(q). The log transform is necessary rather than
+decorative: significant q-values span 2.8e-34 to 0.04 in a typical run, so a
+linear bar would render every real hit as an invisible sliver. One series, so
+one hue and no legend. The results table below is the chart's table view.
+
+### Tests performed
+
+| Test | Result |
+|---|---|
+| `pytest -q` | **114 passed** (was 104) |
+| Persistence round-trip | 10 tests, in-memory SQLite |
+| Live workflow against PostgreSQL 16 | create → map → enrich → read history, all 200 |
+| Stored row inspection | 367 result rows, all four counts present; ambiguous candidates intact in JSONB |
+| `npm run build` | Clean, TypeScript strict |
+| Headless Chrome, full user journey | Rendered and screenshotted; no page errors |
+| Failure path in browser | Unmappable genes → 0% rate, amber warning, per-gene reasons, enrichment button disabled |
+
+A stored enrichment result was fed back through `hypergeometric_p_value` using
+only its own four stored counts, and reproduced the stored p-value. That is the
+property the validation claim in the abstract depends on.
+
+### Bugs encountered and fixed
+
+**1. The chart promised a marker that was invisible.**
+The caption read "the dashed line marks q = 0.05", but on a real run the top
+pathway sits at −log10(q) ≈ 34 and the threshold at 1.3, putting the line at
+about 4% of the axis, hidden under the bars. Caught by rendering the page in a
+headless browser and looking at it, not by any test. Removed the line and
+replaced the caption with one that describes what the reader can actually see.
+
+**2. A test fixture mutated global SQLAlchemy state and never restored it.**
+The persistence tests remap JSONB to SQLite JSON. The first version set the
+class attribute permanently, so every later test in the same process would have
+compiled JSONB columns differently. Fixed to restore the original value, and
+verified afterwards that the attribute is back to `JSONB`.
+
+**3. Missing favicon produced a 404 on every page load.**
+Harmless but noisy in the console. Added one.
+
+### Known gaps
+
+- Reactome and GO adapters still unbuilt; non-KEGG sources are refused.
+- The Overview dashboard does not yet show analysis history, though the API now
+  returns it.
+- Enrichment from the browser does not pass `analysis_id`, so runs made in the
+  UI are computed but not stored. The endpoint supports it; the page needs
+  wiring.
+- Module C (pathway explorer) not started.
+
+### Next recommended step
+
+Pass `analysis_id` from the Omics page so UI runs persist, show history on the
+Overview dashboard, then build Module C — the KGML pathway explorer — which
+completes the MVP described in the plan.
+
+---
+
 ## Session 3 — 2026-12-25 — Phase 4: Modules A and B
 
 ### What was implemented

@@ -10,9 +10,11 @@ from __future__ import annotations
 
 import logging
 
-from fastapi import APIRouter, File, Form, UploadFile
+from fastapi import APIRouter, Depends, File, Form, UploadFile
+from sqlalchemy.orm import Session
 
 from app.adapters.kegg import KeggAdapter
+from app.database import get_db
 from app.errors import InvalidInputError
 from app.models.enrichment import BackgroundMode
 from app.schemas.omics import (
@@ -23,6 +25,7 @@ from app.schemas.omics import (
     MappingRequest,
     MappingResponse,
 )
+from app.services import persistence
 from app.services.enrichment.runner import EnrichmentRequest, EnrichmentRunner
 from app.services.id_mapping import IdentifierMapper, parse_identifier_text
 
@@ -39,7 +42,9 @@ MAX_UPLOAD_BYTES = 2 * 1024 * 1024
     response_model=MappingResponse,
     summary="Map submitted identifiers to KEGG gene IDs",
 )
-async def map_identifiers(request: MappingRequest) -> MappingResponse:
+async def map_identifiers(
+    request: MappingRequest, db: Session = Depends(get_db)
+) -> MappingResponse:
     """Detect each identifier's type and resolve it to a KEGG gene ID.
 
     Accepts gene symbols (including outdated ones, via KEGG's alias table),
@@ -53,7 +58,21 @@ async def map_identifiers(request: MappingRequest) -> MappingResponse:
     report = await IdentifierMapper().map_identifiers(
         tokens, organism=request.organism, taxon_id=request.taxon_id
     )
-    return _mapping_response(report, request.organism)
+
+    # Saved only when the caller names an analysis. Mapping without one is a
+    # legitimate throwaway check ("does this list map?"), and forcing an
+    # analysis to exist first would make the simple case needlessly heavy.
+    input_set_id = None
+    if request.analysis_id:
+        input_set = persistence.save_mapping(
+            db,
+            analysis_id=request.analysis_id,
+            report=report,
+            raw_text=request.identifiers,
+        )
+        input_set_id = input_set.id
+
+    return _mapping_response(report, request.organism, input_set_id)
 
 
 @router.post(
@@ -65,6 +84,8 @@ async def map_identifiers_from_file(
     file: UploadFile = File(..., description="CSV or TXT, one identifier per line."),
     organism: str = Form("hsa"),
     taxon_id: int = Form(9606),
+    analysis_id: str | None = Form(None),
+    db: Session = Depends(get_db),
 ) -> MappingResponse:
     """Same as /omics/map, but reading the list from a file.
 
@@ -101,7 +122,19 @@ async def map_identifiers_from_file(
     report = await IdentifierMapper().map_identifiers(
         tokens, organism=organism, taxon_id=taxon_id
     )
-    return _mapping_response(report, organism)
+
+    input_set_id = None
+    if analysis_id:
+        input_set = persistence.save_mapping(
+            db,
+            analysis_id=analysis_id,
+            report=report,
+            raw_text=text,
+            source_filename=file.filename,
+        )
+        input_set_id = input_set.id
+
+    return _mapping_response(report, organism, input_set_id)
 
 
 @router.post(
@@ -109,7 +142,9 @@ async def map_identifiers_from_file(
     response_model=EnrichmentResponse,
     summary="Run pathway over-representation analysis",
 )
-async def run_enrichment(request: EnrichmentRequestIn) -> EnrichmentResponse:
+async def run_enrichment(
+    request: EnrichmentRequestIn, db: Session = Depends(get_db)
+) -> EnrichmentResponse:
     """Compute pathway enrichment with a hypergeometric test and BH correction.
 
     The statistics are genuinely computed, not looked up. Every response
@@ -158,7 +193,23 @@ async def run_enrichment(request: EnrichmentRequestIn) -> EnrichmentResponse:
         for r in outcome.results
     ]
 
+    # Persisted only when the caller supplies both an analysis and the input
+    # set the genes came from, so a stored run always traces back to the exact
+    # mapping that produced its query. A run with no provenance chain is worse
+    # than no stored run.
+    run_id = None
+    if request.analysis_id and request.input_set_id:
+        run = persistence.save_enrichment(
+            db,
+            analysis_id=request.analysis_id,
+            input_set_id=request.input_set_id,
+            outcome=outcome,
+            software_versions=software_versions(),
+        )
+        run_id = run.id
+
     return EnrichmentResponse(
+        run_id=run_id,
         results=results,
         significant_count=len(outcome.significant),
         pathways_tested=outcome.pathways_tested,
@@ -199,8 +250,26 @@ async def describe_background(organism: str = "hsa") -> dict:
     }
 
 
-def _mapping_response(report, organism: str) -> MappingResponse:
+def software_versions() -> dict[str, str]:
+    """Recorded on every stored run, as the abstract's reproducibility claim
+    requires. A q-value is only reproducible if the code that produced it is
+    identifiable."""
+    import platform
+
+    import scipy
+
+    return {
+        "platform_version": "0.1.0",
+        "python": platform.python_version(),
+        "scipy": scipy.__version__,
+    }
+
+
+def _mapping_response(
+    report, organism: str, input_set_id: str | None = None
+) -> MappingResponse:
     return MappingResponse(
+        input_set_id=input_set_id,
         submitted_count=report.submitted_count,
         unique_count=report.unique_count,
         mapped_count=len(report.mapped),

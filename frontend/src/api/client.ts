@@ -111,3 +111,109 @@ export interface Capabilities {
 export function fetchCapabilities(): Promise<Capabilities> {
   return apiFetch<Capabilities>('/health/capabilities')
 }
+
+// --- Analyses -------------------------------------------------------------
+
+export interface Analysis {
+  id: string
+  name: string
+  description: string | null
+  organism: string
+  omics_type: string
+  created_at: string
+  updated_at: string
+}
+
+export function createAnalysis(body: {
+  name: string
+  organism: string
+  omics_type: string
+}): Promise<Analysis> {
+  return apiFetch<Analysis>('/analyses', { method: 'POST', body: JSON.stringify(body) })
+}
+
+export function listAnalyses(): Promise<Analysis[]> {
+  return apiFetch<Analysis[]>('/analyses')
+}
+
+// --- Module A: identifier mapping ----------------------------------------
+
+export interface MappedIdentifier {
+  original: string
+  detected_type: string
+  status: 'mapped' | 'ambiguous' | 'unmapped' | 'duplicate'
+  kegg_gene_id: string | null
+  gene_symbol: string | null
+  uniprot_accession: string | null
+  mapping_source: string | null
+  candidates: string[]
+  note: string | null
+}
+
+export interface MappingResult {
+  submitted_count: number
+  unique_count: number
+  mapped_count: number
+  ambiguous_count: number
+  unmapped_count: number
+  duplicate_count: number
+  mapping_rate: number
+  organism: string
+  input_set_id: string | null
+  identifiers: MappedIdentifier[]
+  mapped_kegg_gene_ids: string[]
+}
+
+export function mapIdentifiers(body: {
+  identifiers: string
+  organism: string
+  analysis_id?: string
+}): Promise<MappingResult> {
+  return apiFetch<MappingResult>('/omics/map', {
+    method: 'POST',
+    body: JSON.stringify(body),
+  })
+}
+
+// --- Module B: enrichment -------------------------------------------------
+
+export interface EnrichmentResult {
+  term_id: string
+  term_name: string
+  term_url: string | null
+  overlap_count: number
+  pathway_size: number
+  query_size: number
+  background_size: number
+  expected_count: number
+  p_value: number
+  q_value: number
+  fold_enrichment: number
+  significant: boolean
+  overlapping_genes: string[]
+  overlapping_symbols: string[]
+}
+
+export interface EnrichmentResponse {
+  run_id: string | null
+  results: EnrichmentResult[]
+  significant_count: number
+  pathways_tested: number
+  query_size: number
+  background_size: number
+  genes_not_in_background: string[]
+  provenance: Record<string, unknown>
+}
+
+export function runEnrichment(body: {
+  gene_ids: string[]
+  organism: string
+  analysis_id?: string
+  input_set_id?: string
+  significance_threshold?: number
+}): Promise<EnrichmentResponse> {
+  return apiFetch<EnrichmentResponse>('/enrichment', {
+    method: 'POST',
+    body: JSON.stringify(body),
+  })
+}

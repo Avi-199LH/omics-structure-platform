@@ -37,6 +37,13 @@ class MappingRequest(BaseModel):
     taxon_id: int = Field(
         9606, ge=1, description="NCBI taxonomy ID, used for UniProt lookups."
     )
+    analysis_id: str | None = Field(
+        None,
+        description=(
+            "Save the mapping under this analysis. Omit to map without storing "
+            "anything, which is useful for checking a list before committing to it."
+        ),
+    )
 
 
 class MappedIdentifierOut(BaseModel):
@@ -75,6 +82,9 @@ class MappingResponse(BaseModel):
         ..., ge=0, le=1, description="Mapped divided by unique. Shown prominently."
     )
     organism: str
+    input_set_id: str | None = Field(
+        None, description="Set when the mapping was saved to an analysis."
+    )
     identifiers: list[MappedIdentifierOut]
     mapped_kegg_gene_ids: list[str] = Field(
         ..., description="The query set to pass to enrichment."
@@ -125,6 +135,16 @@ class EnrichmentRequestIn(BaseModel):
     significance_threshold: float = Field(
         0.05, gt=0, le=1, description="Applied to the FDR-adjusted q-value."
     )
+    analysis_id: str | None = Field(
+        None, description="Save the run under this analysis. Requires input_set_id."
+    )
+    input_set_id: str | None = Field(
+        None,
+        description=(
+            "The mapping these genes came from. Required to save, so that a "
+            "stored run always traces back to the mapping that produced it."
+        ),
+    )
 
 
 class EnrichmentResultOut(BaseModel):
@@ -161,6 +181,9 @@ class EnrichmentResultOut(BaseModel):
 
 
 class EnrichmentResponse(BaseModel):
+    run_id: str | None = Field(
+        None, description="Set when the run was saved to an analysis."
+    )
     results: list[EnrichmentResultOut]
     significant_count: int
     pathways_tested: int
