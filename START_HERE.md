@@ -42,6 +42,26 @@ Then open **http://localhost:5173** in your browser.
 
 ---
 
+### Starting it again later (Windows)
+
+The setup above is needed only once. After that, open two terminals in the
+project folder and run one block in each:
+
+```powershell
+cd backend
+.venv\Scripts\python.exe -m uvicorn app.main:app --reload --reload-dir app --port 8000
+```
+
+```powershell
+cd frontend
+npm.cmd run dev
+```
+
+Press **Ctrl+C** in a terminal to stop it. If a backend change does not show up,
+stop the backend and start it again.
+
+---
+
 ## macOS or Linux
 
 **Terminal 1**
@@ -82,7 +102,7 @@ A quick end-to-end test, which takes about a minute:
 4. "Cell cycle" should come out on top with a very small q-value.
 5. Click **View map** on that row — the pathway diagram opens with your genes
    highlighted.
-6. Click any highlighted gene, then **View protein structure** — you land on
+6. Click the highlighted TP53 box, then **View protein structure** — you land on
    its 3D structure.
 
 That path crosses every module that is finished.

@@ -58,8 +58,8 @@ export function Overview() {
       <header>
         <h2 className="text-xl font-semibold text-navy-900">Overview</h2>
         <p className="mt-1 text-sm text-navy-600">
-          Integrated omics interpretation, KEGG pathway enrichment, protein
-          structure retrieval and molecular docking.
+          Start with a list of genes. Find the pathways they belong to, see
+          their proteins in 3D, and look up small molecules.
         </p>
       </header>
 
@@ -140,9 +140,7 @@ export function Overview() {
                 [
                   ['Database', capabilities.database, 'Stores analyses and results'],
                   ['Response cache', capabilities.cache, 'Caches external database responses'],
-                  ['Docking engine', capabilities.docking_engine, 'AutoDock Vina'],
                   ['Chemistry toolkit', capabilities.chemistry, 'RDKit descriptors'],
-                  ['Ligand preparation', capabilities.ligand_preparation, 'Meeko'],
                   ['Structure parsing', capabilities.structure_parsing, 'Biopython'],
                 ] as [string, CapabilityState, string][]
               ).map(([label, state, purpose]) => (

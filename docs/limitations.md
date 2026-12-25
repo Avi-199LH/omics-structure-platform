@@ -67,43 +67,21 @@ random:
   If the real protein needs a zinc ion or a haem group to fold its active site
   correctly, the prediction will not show it.
 - **Predictions are of a single conformation.** Proteins move. A model does not
-  tell you which state you are looking at, and docking into the wrong
-  conformation produces confident nonsense.
+  tell you which state you are looking at.
 
 The platform never displays an experimental structure and a predicted model
 with the same visual treatment, and `StructureRef.kind` cannot be null.
 
 ---
 
-## 4. Docking scores are estimates, not measurements
+## 4. Molecule properties are estimates, not measurements
 
-This is the most easily misread output the platform produces.
+LogP and the other descriptors are calculated by RDKit from the structure of the
+molecule. Lipinski's rule of five is a rough guide based on past oral drugs, and
+some approved drugs break it. Passing it does not show that a molecule binds a
+protein, works, or is safe.
 
-An AutoDock Vina score is a **scoring-function estimate** in kcal/mol. It is
-not a measured binding affinity, not a dissociation constant, and not evidence
-that a compound binds a target in a cell, in an organism, or usefully.
-
-What a Vina score can and cannot support:
-
-| | |
-|---|---|
-| Comparing poses within one docking run | Reasonable — that is what the score is for |
-| Comparing two ligands against the same receptor | Loosely indicative; differences under ~1 kcal/mol are not meaningful |
-| Comparing scores across different receptors | Not valid |
-| Comparing scores across software or versions | Not valid |
-| Evidence of biological binding | **No** |
-| Evidence of therapeutic effect | **No** |
-
-**Receptor preparation determines the result more than the ligand does.**
-Missing side chains, alternate conformations, protonation states at the
-relevant pH, whether structural waters were kept, and where the grid box was
-placed all change the output. The platform records every preparation choice,
-because a docking score without its preparation parameters cannot be
-interpreted or reproduced.
-
-**Redocking is the sanity check.** If a co-crystallised ligand cannot be
-redocked into its own structure within about 2 Å RMSD, the preparation pipeline
-is wrong and nothing downstream of it should be trusted.
+Molecular docking is not part of this project, so nothing here predicts binding.
 
 ---
 
@@ -114,8 +92,7 @@ data, and for generating hypotheses. It is not a clinical decision tool, not a
 substitute for experimental validation, and not evidence of drug efficacy.
 
 Results generated with it should be reported with the database versions,
-retrieval dates, parameters and software versions that the report module
-records. That record is the difference between a result and an anecdote.
+retrieval dates, parameters and software versions shown in the app. That record is the difference between a result and an anecdote.
 
 ---
 
