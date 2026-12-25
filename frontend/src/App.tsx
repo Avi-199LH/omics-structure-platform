@@ -1,11 +1,12 @@
 import { Route, Routes } from 'react-router-dom'
 import { Shell } from './components/layout/Shell'
 import { CapabilityProvider } from './lib/CapabilityContext'
+import { SettingsProvider } from './lib/SettingsContext'
 import { OmicsAnalysis } from './pages/OmicsAnalysis'
 import { Overview } from './pages/Overview'
 import { PathwayExplorer } from './pages/PathwayExplorer'
-import { Placeholder } from './pages/Placeholder'
 import Documentation from './pages/Documentation'
+import Settings from './pages/Settings'
 import LigandAnalysis from './pages/LigandAnalysis'
 import ProteinStructure from './pages/ProteinStructure'
 
@@ -22,20 +23,19 @@ import ProteinStructure from './pages/ProteinStructure'
 export default function App() {
   return (
     <CapabilityProvider>
-      <Shell>
-        <Routes>
-          <Route path="/" element={<Overview />} />
-          <Route path="/omics" element={<OmicsAnalysis />} />
-          <Route path="/pathways" element={<PathwayExplorer />} />
-          <Route path="/proteins" element={<ProteinStructure />} />
-          <Route path="/ligands" element={<LigandAnalysis />} />
-          <Route path="/documentation" element={<Documentation />} />
-          <Route
-            path="/settings"
-            element={<Placeholder title="Settings" module="-" phase="Phase 3" />}
-          />
-        </Routes>
-      </Shell>
+      <SettingsProvider>
+        <Shell>
+          <Routes>
+            <Route path="/" element={<Overview />} />
+            <Route path="/omics" element={<OmicsAnalysis />} />
+            <Route path="/pathways" element={<PathwayExplorer />} />
+            <Route path="/proteins" element={<ProteinStructure />} />
+            <Route path="/ligands" element={<LigandAnalysis />} />
+            <Route path="/documentation" element={<Documentation />} />
+            <Route path="/settings" element={<Settings />} />
+          </Routes>
+        </Shell>
+      </SettingsProvider>
     </CapabilityProvider>
   )
 }

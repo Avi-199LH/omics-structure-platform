@@ -9,6 +9,7 @@ import {
   type MappedIdentifier,
   type MappingResult,
 } from '../api/client'
+import { useSettings } from '../lib/SettingsContext'
 import { ErrorState } from '../components/feedback/States'
 import { EnrichmentChart } from '../components/viz/EnrichmentChart'
 
@@ -30,9 +31,15 @@ const EXAMPLE_GENES = [
 ].join('\n')
 
 export function OmicsAnalysis() {
+  // Organism and threshold live in Settings, because they are part of the
+  // scientific question rather than of this page. They are editable here too
+  // -- a researcher changing organism mid-analysis should not have to leave
+  // the page -- and a change made here updates the saved setting, so the two
+  // can never disagree about what the next run will use.
+  const { settings, update } = useSettings()
+  const { organism, significanceThreshold: threshold } = settings
+
   const [text, setText] = useState('')
-  const [organism, setOrganism] = useState('hsa')
-  const [threshold, setThreshold] = useState(0.05)
 
   const [analysisId, setAnalysisId] = useState<string | null>(null)
   const [mapping, setMapping] = useState<MappingResult | null>(null)
@@ -80,6 +87,12 @@ export function OmicsAnalysis() {
         gene_ids: mapping.mapped_kegg_gene_ids,
         organism,
         significance_threshold: threshold,
+        // Surfaced in Settings. These change which pathways are tested at
+        // all, so they must travel with the request rather than relying on
+        // the server's defaults.
+        background_mode: settings.backgroundMode,
+        min_pathway_size: settings.minPathwaySize,
+        max_pathway_size: settings.maxPathwaySize,
         // Both are needed to persist: a stored run must trace back to the
         // mapping that produced its query, or its provenance is incomplete.
         ...(analysisId && mapping.input_set_id
@@ -129,7 +142,7 @@ export function OmicsAnalysis() {
               <span className="mb-1 block font-medium">Organism</span>
               <select
                 value={organism}
-                onChange={(e) => setOrganism(e.target.value)}
+                onChange={(e) => update({ organism: e.target.value })}
                 className="rounded border border-navy-300 px-2 py-1.5 text-sm"
               >
                 <option value="hsa">Human (hsa)</option>
@@ -143,7 +156,9 @@ export function OmicsAnalysis() {
               <span className="mb-1 block font-medium">Significance (q)</span>
               <select
                 value={threshold}
-                onChange={(e) => setThreshold(Number(e.target.value))}
+                onChange={(e) =>
+                  update({ significanceThreshold: Number(e.target.value) })
+                }
                 className="rounded border border-navy-300 px-2 py-1.5 text-sm"
               >
                 <option value={0.01}>0.01</option>

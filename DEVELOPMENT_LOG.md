@@ -726,3 +726,39 @@ the first thing re-checked when running locally.
 - Settings page is still a placeholder.
 - Reactome, Gene Ontology and Ensembl support remain unimplemented and are
   refused explicitly rather than substituted.
+
+---
+
+## Settings page (the last placeholder)
+
+`Settings` was the only remaining placeholder. It is now a real page, and
+deliberately not a preferences page: every control on it changes which
+pathways come out significant.
+
+**Files**: `frontend/src/lib/SettingsContext.tsx`,
+`frontend/src/pages/Settings.tsx`; `OmicsAnalysis.tsx` and `api/client.ts`
+modified to consume and send the values.
+
+Two parameters the API had always accepted were **never exposed by the
+interface**: `background_mode` and the pathway size limits. They were silently
+taking server defaults. They are now chosen by the user and sent explicitly
+with each request, which matters because the background set changes every
+p-value and the size limits are applied before multiple-testing correction.
+
+Organism and significance threshold remain editable on the Omics Analysis
+page, but they now write to the same store, so the two pages can never
+disagree about what the next run will use.
+
+Settings are merged over the defaults when loaded, not used directly: a value
+stored by an older version of the app must not leave a field undefined and
+send `undefined` into an enrichment request.
+
+**Verified in a browser**: changed organism and background mode, reloaded,
+confirmed both persisted, and confirmed the Omics Analysis page picked up the
+change. No console errors.
+
+### Note on Python version support
+
+The target machine runs Python 3.15.2. Checked PyPI directly rather than
+assuming: RDKit 2026.9.3 publishes `cp315` `win_amd64` wheels, so the
+chemistry module installs on that version. No second Python install needed.

@@ -211,6 +211,11 @@ export function runEnrichment(body: {
   analysis_id?: string
   input_set_id?: string
   significance_threshold?: number
+  /** Which population the query is compared against. Changes every p-value. */
+  background_mode?: 'ANNOTATED_IN_SOURCE' | 'USER_SUPPLIED'
+  /** Applied before multiple-testing correction, so it changes the q-values. */
+  min_pathway_size?: number
+  max_pathway_size?: number
 }): Promise<EnrichmentResponse> {
   return apiFetch<EnrichmentResponse>('/enrichment', {
     method: 'POST',
