@@ -5,6 +5,107 @@ comes next. Updated at the end of every working session.
 
 ---
 
+## Session 3 — 2026-12-25 — Phase 4: Modules A and B
+
+### What was implemented
+
+**Module A, identifier mapping** (`backend/app/services/id_mapping.py`)
+Detects and resolves gene symbols, NCBI/Entrez gene IDs, UniProt accessions and
+KEGG gene IDs. Ensembl IDs and KEGG compound IDs are recognised and explained
+rather than reported as garbage. Every submitted token comes back with a status
+(mapped, ambiguous, unmapped, duplicate) and a plain-language note. Nothing is
+dropped silently, because a tool that quietly loses 20% of a gene list still
+produces an enrichment table that looks fine and is wrong.
+
+Outdated symbols are rescued through KEGG's alias table: `MARCH1` resolves to
+the current `MARCHF1`, and the user is told the name was outdated. Genuinely
+ambiguous aliases are reported with their candidate genes rather than resolved
+by guessing — `SEPT2` maps to two different genes in live KEGG data and is
+correctly refused.
+
+**UniProt adapter** (`backend/app/adapters/uniprot.py`)
+Entry lookup and gene search, requesting only the fields used. Prefers
+UniProt's own KEGG cross-reference over a symbol match, since the former is an
+explicit assertion and the latter a name coincidence. Swiss-Prot and TrEMBL are
+distinguished, the same way experimental and predicted structures are.
+
+**KEGG gene index** (`backend/app/adapters/kegg.py`)
+Built from `/list/<org>`: one cached request gives a complete local symbol
+lookup for 24,252 human genes, instead of one `/find` call per gene.
+
+**Module B, enrichment runner** (`backend/app/services/enrichment/runner.py`)
+Wires KEGG annotation to the statistics engine. Builds the background, counts
+overlaps within it, and records the full statistical question. A user-supplied
+background is intersected with the annotation, because a background gene with
+no annotation cannot be in any pathway and leaving it in would inflate N and
+deflate every p-value.
+
+**API** (`backend/app/api/v1/routes/omics.py`, `backend/app/schemas/omics.py`)
+`POST /omics/map`, `POST /omics/map/upload`, `POST /enrichment`,
+`GET /enrichment/background`. The upload route reads only the first column of a
+delimited file, so a differential-expression export can be uploaded unedited,
+and it handles UTF-8 BOM and cp1252 because that is what Excel produces.
+
+### Tests performed
+
+| Test | Result |
+|---|---|
+| `pytest -q` | **104 passed** (was 53), offline |
+| Identifier detection and parsing | 31 unit tests |
+| Mapping and enrichment flow | 18 integration tests over recorded KEGG responses |
+| Live mixed-identifier mapping | 13 tokens, every outcome correct |
+| Live end-to-end through HTTP | 20 cell-cycle genes mapped 100%, 367 pathways tested, 37 significant |
+
+**Live end-to-end result.** Twenty cell-cycle gene symbols submitted to
+`/omics/map`, its output passed to `/enrichment`:
+
+| Pathway | Name | Overlap | Expected | q | Fold |
+|---|---|---|---|---|---|
+| hsa04110 | Cell cycle | 20/158 | 0.33 | 2.81e-34 | 60.1 |
+| hsa04218 | Cellular senescence | 14/157 | 0.33 | 4.13e-19 | 42.3 |
+| hsa04115 | p53 signaling pathway | 10/75 | 0.16 | 1.07e-14 | 63.3 |
+
+### Bugs encountered and fixed
+
+**1. Single-line gene lists lost all but the first gene.**
+`parse_identifier_text` treated any delimited line as a table row and took
+column one. Correct for a multi-line CSV export, badly wrong for someone
+pasting `TP53, CDK1, MDM2` on one line — 2 of 3 genes silently discarded. I had
+written this behaviour into a passing test, so the test was asserting the bug.
+Fixed by distinguishing the two shapes: more than one content line means a
+table (first column per row), a single line means a list (every field).
+Regression test added.
+
+**2. Gene descriptions were registered as gene symbols.**
+The KEGG gene index split column four on commas to get symbols. But about 6% of
+entries carry only a description with no symbol list and no semicolon, so
+"U1 spliceosomal RNA" was stored as a primary gene symbol. Caught by a test
+asserting such a line is skipped. Before fixing it I checked the real data:
+1,426 of 24,252 human entries lack a semicolon, and none of them contain a
+symbol, so the semicolon is a reliable marker. Fixed by requiring one, and by
+adding `known_gene_ids` so symbol-less genes are still recognised when
+submitted by KEGG ID. Verified against live data: 24,252 known genes, 22,826
+with symbols — matching an independent count of the raw file — and zero symbols
+containing spaces.
+
+### Known gaps
+
+- Reactome and GO adapters are not built, so `source` other than KEGG is
+  refused rather than silently substituted.
+- Ensembl IDs are recognised but not mappable.
+- Results are not persisted yet: the endpoints compute and return, but do not
+  write to the `analysis` tables. Wiring that up is the next small task.
+- The frontend has not been updated to use these endpoints; Omics Analysis is
+  still a placeholder page.
+
+### Next recommended step
+
+Persist mapping and enrichment runs to the database, then build the Omics
+Analysis page against these endpoints so the workflow is usable end to end from
+the browser. After that, Module C (the KGML pathway explorer) completes the MVP.
+
+---
+
 ## Session 2 — 2026-12-25 — Phase 2: backend foundation (M1–M2)
 
 ### What was implemented

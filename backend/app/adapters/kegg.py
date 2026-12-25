@@ -33,7 +33,7 @@ from __future__ import annotations
 
 import logging
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 from app.adapters.base import BaseAdapter, FetchResult
 from app.config import get_settings
@@ -52,6 +52,50 @@ class KeggPathway:
     @property
     def url(self) -> str:
         return f"https://www.kegg.jp/pathway/{self.pathway_id}"
+
+
+@dataclass
+class KeggGeneIndex:
+    """Gene symbols to KEGG gene IDs, for one organism.
+
+    Built from /list/<org>, which returns every gene with its symbols and
+    description, e.g.
+
+        hsa:7157  CDS  17:complement(...)  TP53, BCC7, P53, TRP53; cellular ...
+
+    The fourth column holds comma-separated symbols before a semicolon, then a
+    description. The *first* symbol is the primary one; the rest are aliases.
+
+    Keeping aliases matters biologically. Gene symbols are not stable —
+    `MARCH1` was renamed `MARCHF1`, and researchers' lists are full of older
+    names. Matching aliases rescues identifiers that a primary-symbol-only
+    lookup would silently drop.
+
+    But aliases are also *ambiguous*: one alias can belong to several genes.
+    Primary and alias lookups are therefore kept in separate dictionaries, so
+    the mapper can prefer an unambiguous primary hit and flag a genuinely
+    ambiguous alias rather than quietly picking one.
+
+    Not every KEGG gene has symbols. Of 24,252 human entries, 1,426 carry only
+    a description ("U1 spliceosomal RNA", "5S ribosomal RNA") with no symbol
+    list and no semicolon. Those genes exist and must be recognised when
+    submitted by KEGG ID, but they have no symbol to look up by — hence
+    `known_gene_ids` alongside the symbol dictionaries.
+    """
+
+    organism: str
+    # Upper-cased primary symbol -> KEGG gene ID. One-to-one in practice.
+    primary_to_kegg: dict[str, str]
+    # Upper-cased alias -> every KEGG gene ID claiming it. Often one-to-many.
+    alias_to_kegg: dict[str, set[str]]
+    # KEGG gene ID -> its primary symbol, for display. Only genes with symbols.
+    kegg_to_primary: dict[str, str]
+    # Every KEGG gene ID the organism has, symbols or not. For existence checks.
+    known_gene_ids: set[str] = field(default_factory=set)
+
+    @property
+    def gene_count(self) -> int:
+        return len(self.known_gene_ids)
 
 
 @dataclass
@@ -201,6 +245,79 @@ class KeggAdapter(BaseAdapter):
             pathway_to_genes=pathway_to_genes,
             gene_to_pathways=gene_to_pathways,
             pathway_names={p.pathway_id: p.name for p in pathways},
+        )
+
+    async def get_gene_index(self, organism: str) -> KeggGeneIndex:
+        """Build the symbol lookup index for an organism.
+
+        One request (about 24,000 lines for human), cached for 24 hours. Doing
+        the symbol lookup locally against this index rather than calling KEGG's
+        /find endpoint per gene turns a 500-request analysis into a single
+        cached request, which is the difference between a polite client and an
+        abusive one.
+        """
+        _validate_organism(organism)
+        result = await self.fetch(f"/list/{organism}", accept="text/plain")
+
+        primary_to_kegg: dict[str, str] = {}
+        alias_to_kegg: dict[str, set[str]] = {}
+        kegg_to_primary: dict[str, str] = {}
+        known_gene_ids: set[str] = set()
+
+        for line in result.text.splitlines():
+            parts = line.split("\t")
+            if len(parts) < 4:
+                continue
+
+            kegg_id = parts[0].strip()
+            if not kegg_id:
+                continue
+            known_gene_ids.add(kegg_id)
+
+            # Fourth column is either "SYM1, SYM2; description" or, for the
+            # ~6% of entries with no symbols, a bare description such as
+            # "U1 spliceosomal RNA". The semicolon is the only marker that a
+            # symbol list is present, and it is reliable: of the 1,426 human
+            # entries without one, none contain a symbol. Splitting on comma
+            # regardless would register "U1 spliceosomal RNA" as a gene symbol.
+            if ";" not in parts[3]:
+                continue
+
+            symbol_field = parts[3].split(";", 1)[0]
+            symbols = [s.strip() for s in symbol_field.split(",") if s.strip()]
+            if not symbols:
+                continue
+
+            primary = symbols[0]
+            kegg_to_primary[kegg_id] = primary
+            primary_to_kegg.setdefault(primary.upper(), kegg_id)
+
+            for alias in symbols:
+                alias_to_kegg.setdefault(alias.upper(), set()).add(kegg_id)
+
+        if not kegg_to_primary:
+            raise UpstreamDataError(
+                f"KEGG returned no genes for organism '{organism}', so no symbols "
+                "can be mapped.",
+                {"source": "kegg", "organism": organism},
+            )
+
+        logger.info(
+            "KEGG gene index loaded",
+            extra={
+                "ctx_organism": organism,
+                "ctx_genes": len(known_gene_ids),
+                "ctx_genes_with_symbols": len(kegg_to_primary),
+                "ctx_from_cache": result.provenance.from_cache,
+            },
+        )
+
+        return KeggGeneIndex(
+            organism=organism,
+            primary_to_kegg=primary_to_kegg,
+            alias_to_kegg=alias_to_kegg,
+            kegg_to_primary=kegg_to_primary,
+            known_gene_ids=known_gene_ids,
         )
 
     # -- identifier conversion --------------------------------------------
